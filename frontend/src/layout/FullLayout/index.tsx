@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Routes, Route, Link } from "react-router-dom";
-import { Avatar, Space, Button, message, Breadcrumb, Layout } from "antd";
-import { UserOutlined, HomeOutlined, PlusOutlined, BellOutlined, BookOutlined } from "@ant-design/icons";
-import logo from "../../assets/logo.png";
-import videoBg from "../../assets/back.mp4"; // Background video
+import { Routes, Route, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { Avatar, Button, Drawer, Dropdown, FloatButton, Layout, message } from "antd";
+import type { MenuProps } from "antd";
+import { User, BriefcaseBusiness, FilePlus2, CalendarCheck, ClipboardList, ScrollText, LogOut, Menu, ChevronDown, ArrowUp } from "lucide-react";
 import { GetUserProfile } from "../../services/https/index";
+import Brand from "../../components/Brand";
 
 // Pages and components
 import Dashboard from "../../pages/Customer/BookAjob/Home";
@@ -36,16 +36,39 @@ import Rating from "../../pages/Rating";
 
 const { Header, Content, Footer } = Layout;
 
+interface NavItem {
+    to: string;
+    label: string;
+    icon: React.ReactNode;
+    roles?: string[];
+}
+
+const navItems: NavItem[] = [
+    { to: "/", label: "หางาน", icon: <BriefcaseBusiness /> },
+    { to: "/work", label: "โพสต์ของฉัน", icon: <FilePlus2 />, roles: ["CUSTOMER"] },
+    { to: "/works", label: "ติดตามงาน", icon: <ClipboardList />, roles: ["CUSTOMER"] },
+    { to: "/bookingbyF", label: "การจองของฉัน", icon: <CalendarCheck />, roles: ["FREELANCE"] },
+    { to: "/resume", label: "เรซูเม่", icon: <ScrollText />, roles: ["FREELANCE"] },
+];
+
+const roleLabel: Record<string, string> = {
+    CUSTOMER: "ผู้จ้างงาน",
+    FREELANCE: "ฟรีแลนซ์",
+};
+
 const FullLayout: React.FC = () => {
     const [messageApi, contextHolder] = message.useMessage();
     const [profile, setProfile] = useState<any>(null);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const navigate = useNavigate();
+    const location = useLocation();
 
     const Logout = () => {
         localStorage.clear();
-        messageApi.success("Logout successful");
+        messageApi.success("ออกจากระบบแล้ว");
         setTimeout(() => {
             window.location.href = "/";
-        }, 2000);
+        }, 800);
     };
 
     const getUserProfile = async () => {
@@ -55,7 +78,7 @@ const FullLayout: React.FC = () => {
         } catch (error) {
             messageApi.open({
                 type: "error",
-                content: "Failed to fetch user profile.",
+                content: "ไม่สามารถโหลดข้อมูลผู้ใช้ได้",
             });
         }
     };
@@ -64,164 +87,142 @@ const FullLayout: React.FC = () => {
         getUserProfile();
     }, []);
 
+    useEffect(() => {
+        setDrawerOpen(false);
+        window.scrollTo(0, 0);
+    }, [location.pathname]);
+
+    const visibleNav = navItems.filter((item) => !item.roles || item.roles.includes(profile?.Role));
+    const fullName = [profile?.FirstName, profile?.LastName].filter(Boolean).join(" ");
+
+    const userMenu: MenuProps["items"] = [
+        {
+            key: "info",
+            disabled: true,
+            label: (
+                <div style={{ padding: "4px 0", cursor: "default" }}>
+                    <div style={{ fontWeight: 600, color: "#0F3D5E" }}>{fullName || "ผู้ใช้"}</div>
+                    <div style={{ fontSize: 13, color: "#7A8A99" }}>{roleLabel[profile?.Role] ?? ""}</div>
+                </div>
+            ),
+        },
+        { type: "divider" },
+        { key: "profile", icon: <User />, label: "โปรไฟล์ของฉัน", onClick: () => navigate("/customer") },
+        { key: "logout", icon: <LogOut />, label: "ออกจากระบบ", danger: true, onClick: Logout },
+    ];
+
+    const renderLinks = () =>
+        visibleNav.map((item) => (
+            <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) => `app-nav__link${isActive ? " is-active" : ""}`}
+            >
+                {item.icon}
+                <span>{item.label}</span>
+            </NavLink>
+        ));
+
     return (
-        <Layout style={{ minHeight: "100vh", position: "relative" }}>
+        <Layout style={{ minHeight: "100vh" }}>
             {contextHolder}
 
-            {/* Background video */}
-            <div
-                style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    zIndex: 0,
-                    overflow: "hidden",
-                }}
-            >
-                <video
-                    autoPlay
-                    loop
-                    muted
-                    style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                        zIndex: -1, // Ensure the video stays behind the content
-                        filter: "brightness(0.4)", // Adjust brightness for better content visibility
-                    }}
-                >
-                    <source src={videoBg} type="video/mp4" />
-                </video>
-            </div>
+            <Header className="app-header">
+                <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+                    <Brand variant="light" />
+                    <nav className="app-nav" aria-label="เมนูหลัก">
+                        {renderLinks()}
+                    </nav>
+                </div>
 
-            <Layout style={{ position: "relative", zIndex: 1 }}>
-                <Header
-                    style={{
-                        background: "#06579b",
-                        padding: 0,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        position: "relative",
-                        zIndex: 2,
-                    }}
-                >
-                    <div style={{ display: "flex", alignItems: "center" }}>
-                        <img src={logo} alt="Logo" style={{ width: 50, margin: "0 10px" }} />
-                        <h1 style={{ color: "white", margin: "0 10px" }}>Capylance</h1>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", marginRight: "20px" }}>
-                        <Button type="text" style={{ color: "white", margin: "0 20px" }}>
-                            <Link to="/">
-                                <HomeOutlined style={{ color: "white" }} />
-                                <span> หน้าหลัก</span>
-                            </Link>
-                        </Button>
-
-                        {profile?.Role === "CUSTOMER" && (
-                            <Button type="text" style={{ color: "white", margin: "0 10px" }}>
-                                <Link to="/works">
-                                    <BookOutlined style={{ color: "white" }} />
-                                    <span> ข้อมูลงานที่โพส</span>
-                                </Link>
-                            </Button>
-                        )}
-
-                        {profile?.Role === "FREELANCE" && (
-                            <Button type="text" style={{ color: "white", margin: "0 10px" }}>
-                                <Link to="/resume">
-                                    <UserOutlined style={{ color: "white" }} />
-                                    <span> Resume</span>
-                                </Link>
-                            </Button>
-                        )}
-
-                        {profile?.Role === "CUSTOMER" && (
-                            <Button type="text" style={{ color: "white", margin: "0 10px" }}>
-                                <Link to="/work">
-                                    <PlusOutlined style={{ color: "white" }} />
-                                    <span> โพสงาน</span>
-                                </Link>
-                            </Button>
-                        )}
-
-                        {profile?.Role === "FREELANCE" && (
-                            <Button type="text" style={{ color: "white", margin: "0 10px" }}>
-                                <Link to="/bookingbyF">
-                                    <BellOutlined style={{ color: "white" }} />
-                                    <span> ติดตามการจอง</span>
-                                </Link>
-                            </Button>
-                        )}
-
-                        <Link to="/customer">
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Dropdown menu={{ items: userMenu }} trigger={["click"]} placement="bottomRight">
+                        <button type="button" className="app-user" aria-label="เมนูผู้ใช้">
                             <Avatar
-                                style={{
-                                    backgroundColor: "#1890ff",
-                                    marginLeft: "20px",
-                                    cursor: "pointer",
-                                }}
-                                icon={<UserOutlined />}
+                                size={34}
+                                src={profile?.Profile || undefined}
+                                icon={<User />}
+                                style={{ backgroundColor: "#7BAFD4", color: "#0F3D5E" }}
                             />
-                        </Link>
+                            <span className="app-user__name">
+                                {profile?.FirstName || "บัญชีของฉัน"}
+                                <span className="app-user__role">{roleLabel[profile?.Role] ?? ""}</span>
+                            </span>
+                            <ChevronDown className="app-user__name" style={{ opacity: 0.7 }} />
+                        </button>
+                    </Dropdown>
+                    <Button
+                        className="app-mobile-toggle"
+                        type="text"
+                        icon={<Menu />}
+                        aria-label="เปิดเมนู"
+                        onClick={() => setDrawerOpen(true)}
+                    />
+                </div>
+            </Header>
 
-                        <Button type="primary" onClick={Logout} style={{ marginLeft: "20px" }}>
-                            ออกจากระบบ
-                        </Button>
-                    </div>
-                </Header>
+            <Drawer
+                title={<Brand />}
+                placement="right"
+                width={280}
+                open={drawerOpen}
+                onClose={() => setDrawerOpen(false)}
+            >
+                <nav className="drawer-nav" aria-label="เมนูหลัก">
+                    {renderLinks()}
+                    <NavLink to="/customer" className={({ isActive }) => `app-nav__link${isActive ? " is-active" : ""}`}>
+                        <User />
+                        <span>โปรไฟล์ของฉัน</span>
+                    </NavLink>
+                </nav>
+                <Button block danger icon={<LogOut />} onClick={Logout} style={{ marginTop: 24 }}>
+                    ออกจากระบบ
+                </Button>
+            </Drawer>
 
-                <Content
-                    style={{
-                        margin: "0",
-                        padding: "16px",
-                        background: "#FFFFFF",
-                        minHeight: "calc(100vh - 80px - 64px)",
-                        position: "relative",
-                        zIndex: 1,
-                    }}
-                >
-                    <Breadcrumb style={{ margin: "16px 0" }} />
-                    <div style={{ padding: 24, minHeight: "100%", background: "rgba(240, 242, 245, 0.8" }}>
-                        <Routes>
-                            <Route path="/customer" element={<Customer />} />
-                            <Route path="/customer/edit/:id" element={<CustomerEdit />} />
-                            <Route path="/customer/profile/:id" element={<ProfileCustomer />} />
+            <Content className="app-content">
+                <div key={location.pathname} className="page-enter">
+                <Routes>
+                    <Route path="/customer" element={<Customer />} />
+                    <Route path="/customer/edit/:id" element={<CustomerEdit />} />
+                    <Route path="/customer/profile/:id" element={<ProfileCustomer />} />
 
-                            <Route path="/" element={<Dashboard />} />
-                            <Route path="/post/:postId" element={<Inpost />} />
-                            <Route path="/bookingbyF" element={<Booking />} />
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/post/:postId" element={<Inpost />} />
+                    <Route path="/bookingbyF" element={<Booking />} />
 
-                            <Route path="/works" element={<Post />} />
-                            <Route path="/works/:id/bookings" element={<Managebooking />} />
-                            <Route path="/works/:id/track" element={<Getwork />} />
+                    <Route path="/works" element={<Post />} />
+                    <Route path="/works/:id/bookings" element={<Managebooking />} />
+                    <Route path="/works/:id/track" element={<Getwork />} />
 
-                            <Route path="/submissions" element={<Getwork />} />
-                            <Route path="/post/:postId/sent" element={<Sent />} />
+                    <Route path="/submissions" element={<Getwork />} />
+                    <Route path="/post/:postId/sent" element={<Sent />} />
 
-                            <Route path="/work" element={<Postwork />} />
-                            <Route path="/work/create" element={<Creatework />} />
-                            <Route path="/work/edit/:id" element={<Editwork />} />
+                    <Route path="/work" element={<Postwork />} />
+                    <Route path="/work/create" element={<Creatework />} />
+                    <Route path="/work/edit/:id" element={<Editwork />} />
 
-                            <Route path="/resume" element={<Resume />} />
-                            <Route path="/resume/edit/:id" element={<ResumeEdit />} />
-                            <Route path="/resume/view/:id" element={<ResumeView />} />
+                    <Route path="/resume" element={<Resume />} />
+                    <Route path="/resume/edit/:id" element={<ResumeEdit />} />
+                    <Route path="/resume/view/:id" element={<ResumeView />} />
 
-                            <Route path="/payment" element={<PaymentOptions />} />
-                            <Route path="/payment/QRcodePayment" element={<QR />} />
-                            <Route path="/payment/DebitCardPayment" element={<DebitCard />} />
-                            <Route path="/Rating" element={<Rating />} />
-                        </Routes>
-                    </div>
-                </Content>
+                    <Route path="/payment" element={<PaymentOptions />} />
+                    <Route path="/payment/QRcodePayment" element={<QR />} />
+                    <Route path="/payment/DebitCardPayment" element={<DebitCard />} />
+                    <Route path="/Rating" element={<Rating />} />
+                </Routes>
+                </div>
+            </Content>
 
-                <Footer style={{ textAlign: "center" }}>Freelance.com</Footer>
-            </Layout>
+            <FloatButton.BackTop visibilityHeight={480} icon={<ArrowUp />} tooltip="กลับขึ้นด้านบน" />
+
+            <Footer className="app-footer">
+                <div className="app-footer__inner">
+                    <Brand />
+                    <span>© {new Date().getFullYear()} Capylance · ตลาดงานฟรีแลนซ์สำหรับคนไทย</span>
+                </div>
+            </Footer>
         </Layout>
     );
 };

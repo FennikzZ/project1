@@ -1,91 +1,73 @@
 import { useState, useEffect } from "react";
-import { Space, Table, Button, Col, Row, Divider, Avatar, Typography, message } from "antd";
-import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { Space, Table, Button, message, Popconfirm, Tag, Tooltip } from "antd";
+import { Plus, Trash2, Pencil } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import { GetUserProfile, DeleteWorkById, GetPostwork } from "../../../services/https/index";
 import { PostworkInterface } from "../../../interfaces/Postwork";
 import { Link, useNavigate } from "react-router-dom";
-import dayjs from "dayjs";
-import videoBg from "../../../assets/back.mp4"; // Background video
-
-const { Text } = Typography;
+import PageHeader from "../../../components/PageHeader";
+import { splitJobInfo, formatBaht } from "../../../utils/format";
 
 function Work() {
     const navigate = useNavigate();
-    //useNavigate() เป็น hook จาก React Router ที่ใช้เพื่อเปลี่ยนเส้นทาง (navigate) ผู้ใช้ไปยังหน้าอื่นในแอปพลิเคชัน เช่น การเปลี่ยนไปยังหน้าใหม่โดยไม่ต้องโหลดหน้าเว็บใหม่ทั้งหมด
     const [work, setWorks] = useState<PostworkInterface[]>([]);
     const [profile, setProfile] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
     const [messageApi, contextHolder] = message.useMessage();
     const myId = localStorage.getItem("id");
 
     const columns: ColumnsType<PostworkInterface> = [
         {
-            title: "",
-            render: (record) =>
-                myId === record?.ID ? null : (
-                    <Button
-                        type="dashed"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => deleteWorkById(record.ID)}
-                    />
-                ),
-        },
-        {
-            title: "รหัส",
-            key: "WorkID",
-            render: (record) => <>{record?.Work?.WorkID}</>,
-        },
-        // {
-        //     title: "ลำดับ",
-        //     dataIndex: "work_id",
-        //     key: "work_id",
-        // },
-        // {
-        //     title: "ID ผู้ใช้",
-        //     dataIndex: "id_user",
-        //     key: "id_user",
-        // },
-        // {
-        //     title: "ID งาน",
-        //     dataIndex: "id_work",
-        //     key: "id_work",
-        // },
-        {
-            title: "ชื่อผู้ใช้",
-            key: "user_first_name",
-            render: (record) => <>{record?.User?.first_name}</>,
-        },
-        {
-            title: "นามสกุลผู้ใช้",
-            key: "user_last_name",
-            render: (record) => <>{record?.User?.last_name}</>,
-        },
-        {
-            title: "ชื่องาน",
+            title: "งาน",
             key: "work_info",
-            render: (record) => <>{record?.Work?.info}</>,
+            render: (record) => {
+                const { title } = splitJobInfo(record?.Work?.info);
+                return (
+                    <div style={{ minWidth: 220 }}>
+                        <div className="clamp-2" style={{ fontWeight: 600 }}>{title || "-"}</div>
+                        {record?.Work?.WorkID && (
+                            <div className="muted" style={{ fontSize: 13 }}>รหัส {record.Work.WorkID}</div>
+                        )}
+                    </div>
+                );
+            },
         },
         {
-            title: "หมวดหมู่งาน",
+            title: "หมวดหมู่",
             key: "work_category",
-            render: (record) => <>{record?.Work?.category}</>,
+            render: (record) =>
+                record?.Work?.category ? <Tag bordered={false} className="tag-soft">{record.Work.category}</Tag> : "-",
         },
         {
             title: "ค่าจ้าง",
             key: "work_wages",
-            render: (record) => <>{record?.Work?.wages}</>,
+            align: "right",
+            render: (record) => <span className="money">{formatBaht(record?.Work?.wages)}</span>,
         },
         {
             title: "",
+            key: "actions",
+            align: "right",
             render: (record) => (
-                <Button
-                    type="primary"
-                    icon={<EditOutlined />}
-                    onClick={() => navigate(`/work/edit/${record.ID}`)}
-                >
-                    แก้ไขข้อมูล
-                </Button>
+                <Space>
+                    <Button icon={<Pencil />} onClick={() => navigate(`/work/edit/${record.ID}`)}>
+                        แก้ไข
+                    </Button>
+                    {myId === record?.ID ? null : (
+                        <Popconfirm
+                            title="ลบงานนี้?"
+                            description="งานที่ลบแล้วจะกู้คืนไม่ได้"
+                            okText="ลบ"
+                            cancelText="ยกเลิก"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => deleteWorkById(record.ID)}
+                        >
+                            <Tooltip title="ลบ">
+                                <Button danger icon={<Trash2 />} aria-label="ลบ" />
+                            </Tooltip>
+                        </Popconfirm>
+                    )}
+                </Space>
             ),
         },
     ];
@@ -93,29 +75,29 @@ function Work() {
     const deleteWorkById = async (id: string) => {
         let res = await DeleteWorkById(id);
 
-        if (res.status === 200) {
+        if (res?.status === 200) {
             messageApi.open({
                 type: "success",
-                content: "ลบข้อมูลสำเร็จ",
+                content: "ลบงานแล้ว",
             });
             await getPostworks();
         } else {
             messageApi.open({
                 type: "error",
-                content: res.data.error,
+                content: res?.data?.error || "ลบงานไม่สำเร็จ",
             });
         }
     };
 
     const getPostworks = async () => {
         let res = await GetPostwork();
-        if (res.status === 200) {
+        if (res?.status === 200) {
             setWorks(res.data);
         } else {
             setWorks([]);
             messageApi.open({
                 type: "error",
-                content: res.data.error,
+                content: res?.data?.error || "ไม่สามารถโหลดรายการงานได้",
             });
         }
     };
@@ -127,76 +109,46 @@ function Work() {
         } catch (error) {
             messageApi.open({
                 type: "error",
-                content: "Failed to fetch user profile.",
+                content: "ไม่สามารถโหลดข้อมูลผู้ใช้ได้",
             });
         }
     };
 
     useEffect(() => {
-        getPostworks();
-        getUserProfile();
+        Promise.all([getPostworks(), getUserProfile()]).finally(() => setLoading(false));
     }, []);
 
     // กรองข้อมูล postworks ให้แสดงเฉพาะที่ id_user ตรงกับ profile.ID
     const filteredPostworks = work.filter((postwork) => postwork.id_user === profile?.ID);
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
 
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)", // Reduce brightness for contrast
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
+            <PageHeader
+                title="โพสต์ของฉัน"
+                subtitle="สร้าง แก้ไข หรือลบงานที่คุณประกาศจ้าง"
+                extra={
+                    <Link to="/work/create">
+                        <Button type="primary" icon={<Plus />} size="large">
+                            โพสต์งานใหม่
+                        </Button>
+                    </Link>
+                }
+            />
 
-            <Row justify="center" style={{ marginBottom: "20px" }}>
-                {profile && (
-                    <Col>
-                        <Space direction="vertical" align="center">
-                            <Avatar src={profile?.Profile} size={300} shape="square" />
-                            <Text strong>
-                                {profile?.FirstName} {profile?.LastName}
-                            </Text>
-                        </Space>
-                    </Col>
-                )}
-            </Row>
-
-            <Divider />
-
-            <Row>
-                <Col span={12}>
-                    <h2>จัดการข้อมูลงาน</h2>
-                </Col>
-                <Col span={12} style={{ textAlign: "end", alignSelf: "center" }}>
-                    <Space>
-                        <Link to="/work/create">
-                            <Button type="primary" icon={<PlusOutlined />}>
-                                สร้างงาน
-                            </Button>
-                        </Link>
-                    </Space>
-                </Col>
-            </Row>
-
-            <Divider />
-
-            <Table columns={columns} dataSource={filteredPostworks} />
-        </>
+            <div className="surface" style={{ overflow: "hidden" }}>
+                <Table
+                    rowKey="ID"
+                    loading={loading}
+                    columns={columns}
+                    dataSource={filteredPostworks}
+                    scroll={{ x: 640 }}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    locale={{ emptyText: "ยังไม่มีงานที่โพสต์ กด \"โพสต์งานใหม่\" เพื่อเริ่มต้น" }}
+                />
+            </div>
+        </div>
     );
 }
 

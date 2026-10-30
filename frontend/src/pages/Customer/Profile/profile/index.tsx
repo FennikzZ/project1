@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
-import { Space, Button, Col, Row, Card, Divider, message } from "antd";
+import { message, Avatar, Skeleton, Row, Col } from "antd";
 import { GetUserById } from "../../../../services/https";
-import { useNavigate, Link, useParams, useLocation } from "react-router-dom";
-import { UserOutlined, MailOutlined, PhoneOutlined } from '@ant-design/icons';
-import videoBg from "../../../../assets/back.mp4";
+import { useNavigate, useParams } from "react-router-dom";
+import { User, Mail, Phone, Building2, Award } from "lucide-react";
+import PageHeader from "../../../../components/PageHeader";
+
 function CustomerView() {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
     const [messageApi, contextHolder] = message.useMessage();
     const [userData, setUserData] = useState<any>({});
-    const location = useLocation();
-    const postworkInfo = location.state?.info || ''; // Get the work info from Postwork page
+    const [loading, setLoading] = useState(true);
 
     const getUserById = async (id: string) => {
         try {
             let res = await GetUserById(id);
-            if (res.status === 200) {
+            if (res?.status === 200) {
                 setUserData(res.data);
             } else {
                 messageApi.open({
@@ -31,16 +31,9 @@ function CustomerView() {
                 type: "error",
                 content: "ไม่สามารถดึงข้อมูลผู้ใช้ได้",
             });
+        } finally {
+            setLoading(false);
         }
-    };
-
-    // ฟังก์ชันสำหรับตัดข้อความหลัง 100 ตัวอักษร
-    const formatWorkInfo = (text: string) => {
-        const maxLength = 100; // จำนวนตัวอักษรที่ต้องการให้แสดงก่อนตัด
-        if (text.length > maxLength) {
-            return text.slice(0, maxLength) + "\n" + text.slice(maxLength); // เพิ่ม "\n" เพื่อให้ลงบรรทัดใหม่
-        }
-        return text;
     };
 
     useEffect(() => {
@@ -49,167 +42,68 @@ function CustomerView() {
         }
     }, [id]);
 
+    const fullName = `${userData.first_name ?? ""} ${userData.last_name ?? ""}`.trim();
+
+    const stats = [
+        { icon: <Mail />, label: "อีเมล", value: userData.email },
+        { icon: <Phone />, label: "เบอร์ติดต่อ", value: userData.Contact },
+        { icon: <Building2 />, label: "บริษัท", value: userData.company },
+        {
+            icon: <Award />,
+            label: "ประสบการณ์จ้างงาน",
+            value: userData.experience !== undefined && userData.experience !== null ? `${userData.experience} ปี` : undefined,
+        },
+    ];
+
     return (
-        <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: '100vh',
-            background: 'linear-gradient(to right, #ece9e6, #ffffff)',
-            padding: '50px 20px',
-        }}>
+        <div className="page page--narrow">
             {contextHolder}
-                                    {/* Background video */}
-                                    <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <Card
-                style={{
-                    maxWidth: '1000px',
-                    margin: 'auto',
-                    borderRadius: '16px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.8)',  // เพิ่มความโปร่งใสให้การ์ด
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)',   // เพิ่มเงาให้การ์ดดูหรู
-                    backdropFilter: 'blur(10px)',
-                    padding: '40px',
-                }}
-                bordered={false}
-            >
-                {/* Profile Header */}
-                <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-                    <div style={{ marginBottom: '20px' }}>
-                        {userData.Profile ? (
-                            <img
-                                src={userData.Profile}
-                                alt="Profile"
-                                style={{
-                                    width: "160px",
-                                    height: "160px",
-                                    borderRadius: "50%",
-                                    boxShadow: "0 8px 16px rgba(0, 0, 0, 0.2)",
-                                    objectFit: "cover",
-                                    border: '4px solid #fff',
-                                }}
+            <PageHeader back title="โปรไฟล์ผู้ใช้" />
+
+            <div className="surface" style={{ overflow: "hidden" }}>
+                {loading ? (
+                    <div style={{ padding: 28 }}>
+                        <Skeleton avatar active paragraph={{ rows: 4 }} />
+                    </div>
+                ) : (
+                    <>
+                        <div className="profile-banner" />
+                        <div style={{ padding: "0 28px 28px", marginTop: -48 }}>
+                            <Avatar
+                                size={96}
+                                src={userData.Profile || undefined}
+                                icon={<User />}
+                                style={{ backgroundColor: "#EAF2F8", color: "#3A75A0", border: "4px solid #fff" }}
                             />
-                        ) : (
-                            <div
-                                style={{
-                                    width: "160px",
-                                    height: "160px",
-                                    borderRadius: "50%",
-                                    background: "#e0e0e0",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    fontSize: "16px",
-                                    color: "#888",
-                                    boxShadow: "0 8px 16px rgba(0, 0, 0, 0.2)"
-                                }}
-                            >
-                                No Profile Image
-                            </div>
-                        )}
-                    </div>
-                    <h2 style={{ margin: '0', fontSize: '32px', fontWeight: 'bold', color: '#333' }}>
-                        {userData.first_name} {userData.last_name}
-                    </h2>
-                    <p style={{ margin: '4px 0', color: '#666', fontSize: '18px' }}>{userData.email}</p>
-                </div>
+                            <h2 style={{ fontSize: 24, margin: "12px 0 0" }}>{fullName || "ไม่ระบุชื่อ"}</h2>
 
-                {/* Personal Info Section */}
-                <Divider style={{ borderColor: '#d9d9d9', borderWidth: '1px' }}>Contact Information</Divider>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '30px', gap: '40px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', fontSize: '18px', color: '#333' }}>
-                        <MailOutlined style={{ fontSize: '20px', marginRight: '10px', color: '#888' }} />
-                        {userData.email}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', fontSize: '18px', color: '#333' }}>
-                        <PhoneOutlined style={{ fontSize: '20px', marginRight: '10px', color: '#888' }} />
-                        {userData.Contact}
-                    </div>
-                </div>
-
-                {/* Work Information Section */}
-                <Divider style={{ borderColor: '#d9d9d9', borderWidth: '1px' }}>Company</Divider>
-                <div style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    fontSize: "18px",
-                    background: "rgba(255, 255, 255, 0.6)",
-                    padding: "20px",
-                    borderRadius: "12px",
-                    boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)",  // เพิ่มเงาเบาๆ ให้กับกล่องข้อมูล
-                    lineHeight: '1.8',
-                    color: '#444',
-                    whiteSpace: 'pre-line',  // เพื่อให้การแสดงผล \n มีผลจริง
-                    textAlign: 'center'  // ทำให้ข้อความอยู่ตรงกลาง
-                }}>
-                    {userData.company}
-                </div>
-
-                <Divider style={{ borderColor: '#d9d9d9', borderWidth: '1px' }}>ประสบการณ์จ้างงาน</Divider>
-                <div style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    fontSize: "18px",
-                    background: "rgba(255, 255, 255, 0.6)",
-                    padding: "20px",
-                    borderRadius: "12px",
-                    boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)",  // เพิ่มเงาเบาๆ ให้กับกล่องข้อมูล
-                    lineHeight: '1.8',
-                    color: '#444',
-                    whiteSpace: 'pre-line',  // เพื่อให้การแสดงผล \n มีผลจริง
-                    textAlign: 'center'  // ทำให้ข้อความอยู่ตรงกลาง
-                }}>
-                    {userData.experience} ปี
-                </div>
-            </Card>
-
-            <Row justify="center" style={{ marginTop: "40px" }}>
-                <Col>
-                    <Space size="large">
-                        <Button
-                            type="primary"
-                            style={{
-                                borderRadius: '8px',
-                                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)', // Shadow for the button
-                                padding: '0 36px',
-                                height: '50px',
-                                fontSize: '16px',
-                                background: '#007bff', // Standard red color
-                                border: 'none',
-                                transition: 'all 0.3s ease', // Transition effect for the button
-                            }}
-                            onMouseEnter={(e) => {
-                                (e.target as HTMLElement).style.transform = 'scale(1.05)'; // Scale up on hover
-                                (e.target as HTMLElement).style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.2)'; // Increase shadow on hover
-                            }}
-                            onMouseLeave={(e) => {
-                                (e.target as HTMLElement).style.transform = 'scale(1)'; // Reset size
-                                (e.target as HTMLElement).style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.1)'; // Reset shadow
-                            }}
-                            onClick={() => navigate(-1)} // Navigate back
-                        >
-                            ย้อนกลับ
-                        </Button>
-                    </Space>
-                </Col>
-            </Row>
+                            <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
+                                {stats.map((item) => (
+                                    <Col xs={24} sm={12} key={item.label}>
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                gap: 12,
+                                                alignItems: "flex-start",
+                                                padding: 16,
+                                                borderRadius: 14,
+                                                background: "#EAF2F8",
+                                                height: "100%",
+                                            }}
+                                        >
+                                            <span className="icon-tile" style={{ background: "#fff" }}>{item.icon}</span>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div className="muted" style={{ fontSize: 13 }}>{item.label}</div>
+                                                <div style={{ fontWeight: 500, wordBreak: "break-word" }}>{item.value || "-"}</div>
+                                            </div>
+                                        </div>
+                                    </Col>
+                                ))}
+                            </Row>
+                        </div>
+                    </>
+                )}
+            </div>
         </div>
     );
 }

@@ -1,67 +1,52 @@
 import { useState, useEffect } from "react";
-import { Space, Table, Col, Row, Divider, message, Button } from "antd";
+import { Space, Table, message, Button, Tag } from "antd";
+import { Users, Inbox } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import { Link } from "react-router-dom";
 import { GetPostwork, GetUserProfile } from "../../../../services/https/index";
 import { PostworkInterface } from "../../../../interfaces/Postwork";
-import videoBg from "../../../../assets/back.mp4"; // Background video
+import PageHeader from "../../../../components/PageHeader";
+import { splitJobInfo, formatBaht } from "../../../../utils/format";
 
 function Postwork() {
     const [postworks, setPostworks] = useState<PostworkInterface[]>([]);
     const [userId, setUserId] = useState<number | null>(null); // เก็บ userId ของผู้ใช้ที่ล็อกอิน
+    const [loading, setLoading] = useState(true);
     const [messageApi, contextHolder] = message.useMessage();
 
     const columns: ColumnsType<PostworkInterface> = [
-        // {
-        //     title: "ลำดับ",
-        //     dataIndex: "ID",
-        //     key: "id",
-        // },
-        // {
-        //     title: "ID ผู้โพส",
-        //     dataIndex: "id_user",
-        //     key: "id_user",
-        // },
-        // {
-        //     title: "ID งาน",
-        //     dataIndex: "id_work",
-        //     key: "id_work",
-        // },
         {
-            title: "ชื่อผู้โพส",
-            key: "user_first_name",
-            render: (record) => <>{record?.User?.first_name}</>,
-        },
-        {
-            title: "นามสกุลโพส",
-            key: "user_last_name",
-            render: (record) => <>{record?.User?.last_name}</>,
-        },
-        {
-            title: "รายระเอียดงาน",
+            title: "งาน",
             key: "work_info",
-            render: (record) => <>{record?.Work?.info}</>,
-        },
-        {
-            title: "หมวดหมู่งาน",
-            key: "work_category",
-            render: (record) => <>{record?.Work?.category}</>,
-        },
-        {
-            title: "ค่าจ้าง (บาท)",
-            key: "work_wages",
-            render: (record) => <>{record?.Work?.wages}</>,
-        },
-        {
-            title: "จัดการการจอง",
-            key: "actions",
             render: (record) => (
-                <Space>
+                <div className="clamp-2" style={{ fontWeight: 600, minWidth: 220 }}>
+                    {splitJobInfo(record?.Work?.info).title || "-"}
+                </div>
+            ),
+        },
+        {
+            title: "หมวดหมู่",
+            key: "work_category",
+            render: (record) =>
+                record?.Work?.category ? <Tag bordered={false} className="tag-soft">{record.Work.category}</Tag> : "-",
+        },
+        {
+            title: "ค่าจ้าง",
+            key: "work_wages",
+            align: "right",
+            render: (record) => <span className="money">{formatBaht(record?.Work?.wages)}</span>,
+        },
+        {
+            title: "",
+            key: "actions",
+            align: "right",
+            render: (record) => (
+                <Space wrap style={{ justifyContent: "flex-end" }}>
                     <Link to={`/works/${record.id_work}/bookings`}>
-                        <Button type="primary">จัดการการจอง</Button>
+                        <Button type="primary" icon={<Users />}>ผู้จอง</Button>
                     </Link>
                     <Link to={`/works/${record.id_work}/track`}>
-                        <Button type="default">ติดตามงาน</Button>
+                        <Button icon={<Inbox />}>งานที่ส่ง</Button>
                     </Link>
                 </Space>
             ),
@@ -82,21 +67,23 @@ function Postwork() {
 
     const getPostworks = async () => {
         let res = await GetPostwork();
-        if (res.status === 200) {
+        if (res?.status === 200) {
             const allPostworks = res.data;
             if (userId) {
                 const userPostworks = allPostworks.filter(
                     (postwork: PostworkInterface) => postwork.id_user === userId
                 );
                 setPostworks(userPostworks);
+                setLoading(false);
             } else {
                 setPostworks([]);
             }
         } else {
             setPostworks([]);
+            setLoading(false);
             messageApi.open({
                 type: "error",
-                content: res.data.error,
+                content: res?.data?.error || "ไม่สามารถโหลดรายการงานได้",
             });
         }
     };
@@ -108,42 +95,26 @@ function Postwork() {
     }, [userId]);
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
 
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
+            <PageHeader
+                title="ติดตามงาน"
+                subtitle="ดูว่าใครจองงานของคุณ ตอบรับผู้จอง และตรวจงานที่ส่งมา"
+            />
 
-            <Row>
-                <Col span={12}>
-                    <h2>รายการ Postwork ของคุณ</h2>
-                </Col>
-            </Row>
-            <Divider />
-            <div style={{ marginTop: 20 }}>
+            <div className="surface" style={{ overflow: "hidden" }}>
                 <Table
                     rowKey="ID"
+                    loading={loading}
                     columns={columns}
                     dataSource={postworks}
+                    scroll={{ x: 680 }}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    locale={{ emptyText: "ยังไม่มีงานที่โพสต์" }}
                 />
             </div>
-        </>
+        </div>
     );
 }
 

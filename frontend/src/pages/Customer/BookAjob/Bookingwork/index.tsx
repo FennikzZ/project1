@@ -1,52 +1,75 @@
 import { useState, useEffect } from "react";
-import { Table, message, Spin } from "antd";
-import { Link } from "react-router-dom"; // Import Link สำหรับการเชื่อมโยง
+import { Table, message, Button, Space } from "antd";
+import { Eye, Send } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
-import { GetAllBookings, GetUserById, GetUserProfile, GetWorkById } from "../../../../services/https/index"; // Import ฟังก์ชันที่สร้าง
+import { GetAllBookings, GetUserProfile, GetWorkById } from "../../../../services/https/index"; // Import ฟังก์ชันที่สร้าง
 import { BookingInterface } from "../../../../interfaces/Booking";
-import { UsersInterface } from "../../../../interfaces/IUser"; // Interface ของผู้ใช้
 import { WorkInterface } from "../../../../interfaces/work"; // Interface ของงาน
-import videoBg from "../../../../assets/back.mp4";
+import PageHeader from "../../../../components/PageHeader";
+import StatusTag from "../../../../components/StatusTag";
+import { splitJobInfo, formatBaht, isValidURL } from "../../../../utils/format";
 
 function Bookingwork() {
     const [bookings, setBookings] = useState<BookingInterface[]>([]);
-    const [users, setUsers] = useState<Record<number, UsersInterface>>({});
     const [works, setWorks] = useState<Record<number, WorkInterface>>({}); // เก็บข้อมูลงานที่เกี่ยวข้อง
-    const [loading, setLoading] = useState<boolean>(false);
+    const [loading, setLoading] = useState<boolean>(true);
     const [messageApi, contextHolder] = message.useMessage();
     const [userId, setUserId] = useState<number | null>(null); // เก็บ userId ของผู้ใช้ที่ล็อกอิน
 
     const columns: ColumnsType<BookingInterface> = [
         {
-            title: "ID work",
-            dataIndex: "work_id",
-            key: "work_id",
-        },
-        {
-            title: "รายระเอียดงาน",
+            title: "งาน",
             key: "info",
-            render: (record) => works[record.work_id]?.info || 'No info',
+            render: (record) => (
+                <div style={{ minWidth: 200 }}>
+                    <div className="clamp-2" style={{ fontWeight: 600 }}>
+                        {splitJobInfo(works[record.work_id]?.info).title || "ไม่มีรายละเอียด"}
+                    </div>
+                    <div className="muted" style={{ fontSize: 13 }}>รหัสงาน {record.work_id}</div>
+                </div>
+            ),
         },
         {
-            title: "ค่าจ้าง (บาท)",
+            title: "ค่าจ้าง",
             key: "wages",
-            render: (record) => works[record.work_id]?.wages || 'No wages information',
+            align: "right",
+            render: (record) => <span className="money">{formatBaht(works[record.work_id]?.wages)}</span>,
         },
         {
-            title: "ข้อมูลการติดต่อ",
+            title: "ติดต่อผู้จ้าง",
             key: "contact",
-            render: (record) => works[record.work_id]?.contact || 'No contact information',
+            render: (record) => {
+                const contact = works[record.work_id]?.contact;
+                if (!contact) return <span className="muted">-</span>;
+                return isValidURL(contact) ? (
+                    <a href={contact} target="_blank" rel="noopener noreferrer">เปิดลิงก์</a>
+                ) : (
+                    <span style={{ wordBreak: "break-all" }}>{contact}</span>
+                );
+            },
         },
         {
-            title: "สถานะงาน",
+            title: "สถานะ",
             dataIndex: "status",
             key: "status",
+            render: (status) => <StatusTag status={status} />,
         },
         {
-            title: "หน้าของโพสต์",
+            title: "",
             key: "post_page",
+            align: "right",
             render: (record) => (
-                <Link to={`/post/${record.work_id}`}>ดูรายละเอียดโพสต์</Link>
+                <Space wrap style={{ justifyContent: "flex-end" }}>
+                    <Link to={`/post/${record.work_id}`}>
+                        <Button icon={<Eye />}>ดูงาน</Button>
+                    </Link>
+                    {record.status === "accepted" && (
+                        <Link to={`/post/${record.work_id}/sent`}>
+                            <Button type="primary" icon={<Send />}>ส่งงาน</Button>
+                        </Link>
+                    )}
+                </Space>
             ),
         },
     ];
@@ -57,6 +80,7 @@ function Bookingwork() {
             const profileRes = await GetUserProfile();
             setUserId(profileRes.ID); // เก็บ userId ของผู้ใช้ที่ล็อกอิน
         } catch (error) {
+            setLoading(false);
             messageApi.open({
                 type: "error",
                 content: "เกิดข้อผิดพลาดในการดึงข้อมูลโปรไฟล์ผู้ใช้",
@@ -64,68 +88,37 @@ function Bookingwork() {
         }
     };
 
-    // ดึงข้อมูลผู้ใช้
-    const getUserById = async (userId: number) => {
-        try {
-            
-            let res = await GetUserById(userId);
-            if (res.status === 200) {
-                setUsers((prevUsers) => ({
-                    ...prevUsers,
-                    [userId]: res.data,
-                }));
-            }
-        } catch (error) {
-            messageApi.open({
-                type: "error",
-                content: `เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้ ${userId}`,
-            });
-        }
-    };
-
     // ดึงข้อมูลงานที่เกี่ยวข้อง
     const getWorkById = async (workId: number) => {
         try {
-            let res = await GetWorkById(workId);
-            if (res.status === 200) {
+            let res = await GetWorkById(workId as any);
+            if (res?.status === 200) {
                 setWorks((prevWorks) => ({
                     ...prevWorks,
                     [workId]: res.data,
                 }));
             }
         } catch (error) {
-            messageApi.open({
-                type: "error",
-                content: `เกิดข้อผิดพลาดในการดึงข้อมูลงาน ${workId}`,
-            });
+            console.error(`Error fetching work ${workId}:`, error);
         }
     };
 
     // ดึงข้อมูลการจองทั้งหมด
     const getAllBookings = async () => {
+        if (!userId) return;
         setLoading(true);
         try {
             let res = await GetAllBookings();
-            if (res.status === 200) {
-                const allBookings = res.data;
-                if (userId) {
-                    // กรองเฉพาะการจองที่ผู้ใช้เป็นคนจอง
-                    const userBookings = allBookings.filter(
-                        (booking: BookingInterface) => booking.booker_user_id === userId
-                    );
-                    setBookings(userBookings);
+            if (res?.status === 200) {
+                const allBookings: BookingInterface[] = res.data;
+                // กรองเฉพาะการจองที่ผู้ใช้เป็นคนจอง
+                const userBookings = allBookings.filter((booking) => booking.booker_user_id === userId);
+                setBookings(userBookings);
 
-                    // ดึงข้อมูลงานที่เกี่ยวข้อง
-                    const workIds = Array.from(new Set(userBookings.map((booking) => booking.work_id)));
-                    for (const workId of workIds) {
-                        await getWorkById(workId);
-                    }
-                }
-
-                // ดึงข้อมูลผู้ใช้ที่เกี่ยวข้อง
-                const userIds = Array.from(new Set(allBookings.map((booking) => booking.booker_user_id)));
-                for (const userId of userIds) {
-                    await getUserById(userId);
+                // ดึงข้อมูลงานที่เกี่ยวข้อง
+                const workIds = Array.from(new Set(userBookings.map((booking) => booking.work_id)));
+                for (const workId of workIds) {
+                    await getWorkById(workId);
                 }
             } else {
                 setBookings([]);
@@ -152,37 +145,24 @@ function Bookingwork() {
     }, [userId]); // ดัก userId เพื่อดึงข้อมูลเมื่อ userId เปลี่ยน
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <h2>ข้อมูลการจองของคุณ</h2>
-            {loading ? (
-                <Spin size="large" />
-            ) : (
+            <PageHeader
+                title="การจองของฉัน"
+                subtitle="ติดตามสถานะงานที่คุณจอง เมื่อผู้จ้างยอมรับแล้วจะส่งงานได้ทันที"
+            />
+            <div className="surface" style={{ overflow: "hidden" }}>
                 <Table
                     rowKey="ID"
+                    loading={loading}
                     columns={columns}
                     dataSource={bookings}
+                    scroll={{ x: 760 }}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    locale={{ emptyText: "ยังไม่ได้จองงานใด ไปที่หน้า “หางาน” เพื่อเริ่มต้น" }}
                 />
-            )}
-        </>
+            </div>
+        </div>
     );
 }
 

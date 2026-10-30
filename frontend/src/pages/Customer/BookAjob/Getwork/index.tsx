@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { Table, message, Spin ,Button} from "antd";
+import { Table, message, Button, Space, Avatar, Tooltip } from "antd";
+import { Link as LinkIcon, User, Wallet } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
-import { useParams,useNavigate} from "react-router-dom";
-import { GetSubmissionsByWorkID, GetUserById, GetWorkById,GetWagesByWorkID} from "../../../../services/https/index";
+import { useParams, useNavigate } from "react-router-dom";
+import { GetSubmissionsByWorkID, GetUserById, GetWorkById, GetWagesByWorkID } from "../../../../services/https/index";
 import { SubmissionInterface } from "../../../../interfaces/submission";
 import { UsersInterface } from "../../../../interfaces/IUser";
 import { WorkInterface } from "../../../../interfaces/work";
-import videoBg from "../../../../assets/back.mp4";
+import PageHeader from "../../../../components/PageHeader";
+import { splitJobInfo } from "../../../../utils/format";
 
 function ManageSubmissions() {
     const { workID } = useParams<{ workID: string }>();
@@ -18,55 +20,61 @@ function ManageSubmissions() {
     const navigate = useNavigate();
 
     const columns: ColumnsType<SubmissionInterface> = [
-        // {
-        //     title: "ID ผู้ใช้",
-        //     dataIndex: "booker_user_id",
-        //     key: "booker_user_id",
-        // },
         {
-            title: "ชื่อผู้ใช้",
+            title: "ผู้ส่งงาน",
             key: "user_name",
-            render: (record) => (
-                <>
-                    {users[record.booker_user_id]
-                        ? `${users[record.booker_user_id].first_name} ${users[record.booker_user_id].last_name}`
-                        : "ไม่ระบุ"}
-                </>
-            ),
-        },
-        {
-            title: "ชื่องาน",
-            key: "work_info",
-            render: (record) => (
-                <>
-                    {works[record.work_id] ? works[record.work_id].info : "ไม่ระบุ"}
-                </>
-            ),
-        },
-        {
-            title: "ไฟล์งาน",
-            dataIndex: "file_link",
-            key: "file_link",
-        },
-        {
-            title: "ตรวจสอบงาน",
-            key: "file_link_action",
             render: (record) => {
-                return record.file_link ? (
-                    <a href={record.file_link} target="_blank" rel="noopener noreferrer">
-                        ตรวจสอบงาน
-                    </a>
-                ) : (
-                    "ไม่มีไฟล์"
+                const user = users[record.booker_user_id];
+                return (
+                    <Space>
+                        <Avatar
+                            src={user?.Profile || undefined}
+                            icon={<User />}
+                            style={{ backgroundColor: "#DCEAF5", color: "#3A75A0" }}
+                        />
+                        <span style={{ fontWeight: 600 }}>
+                            {user ? `${user.first_name} ${user.last_name}` : "ไม่ระบุ"}
+                        </span>
+                    </Space>
                 );
             },
         },
         {
-            title: "ชำระเงิน",
+            title: "งาน",
+            key: "work_info",
+            render: (record) => (
+                <span className="clamp-2" style={{ minWidth: 180 }}>
+                    {works[record.work_id] ? splitJobInfo(works[record.work_id].info).title : "ไม่ระบุ"}
+                </span>
+            ),
+        },
+        {
+            title: "ไฟล์งาน",
+            key: "file_link_action",
+            render: (record) =>
+                record.file_link ? (
+                    <Tooltip title={record.file_link}>
+                        <Button
+                            icon={<LinkIcon />}
+                            href={record.file_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            เปิดไฟล์งาน
+                        </Button>
+                    </Tooltip>
+                ) : (
+                    <span className="muted">ไม่มีไฟล์</span>
+                ),
+        },
+        {
+            title: "",
             key: "payment_action",
+            align: "right",
             render: (record) => (
                 <Button
                     type="primary"
+                    icon={<Wallet />}
                     onClick={() => handlePayment(record)}
                     disabled={!record.file_link} // Disable if there's no file link
                 >
@@ -77,18 +85,12 @@ function ManageSubmissions() {
     ];
     const handlePayment = async (record: SubmissionInterface) => {
         const { work_id, booker_user_id, poster_user_id } = record;
-    
+
         try {
             // เรียกใช้ GetWagesByWorkID เพื่อดึงค่าจ้าง
             const wages = await GetWagesByWorkID(work_id);
-    
+
             if (wages !== null) {
-                // ถ้าได้ค่าจ้างมาแล้ว จะแสดง message และนำทางไปที่หน้า payment พร้อมส่งข้อมูลทั้งหมดไป
-                console.log(`Navigating to /payment with workId: ${work_id}, bookerUserId: ${booker_user_id}, posterUserId: ${poster_user_id}, wages: ${wages}`);
-                messageApi.open({
-                    type: "info",
-                    content: `กำลังนำไปสู่หน้าชำระเงินสำหรับงาน ID: ${work_id} โดยผู้ใช้ ID: ${booker_user_id}`,
-                });
                 navigate('/payment', {
                     state: {
                         workId: work_id,
@@ -111,8 +113,8 @@ function ManageSubmissions() {
 
     const getUserById = async (userId: number) => {
         try {
-            let res = await GetUserById(userId);
-            if (res.status === 200) {
+            let res = await GetUserById(userId as any);
+            if (res?.status === 200) {
                 setUsers(prevUsers => ({
                     ...prevUsers,
                     [userId]: res.data
@@ -120,17 +122,13 @@ function ManageSubmissions() {
             }
         } catch (error) {
             console.error(`Error fetching user ${userId}:`, error);
-            messageApi.open({
-                type: "error",
-                content: `เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้ ${userId}`,
-            });
         }
     };
 
     const getWorkById = async (workId: number) => {
         try {
-            let res = await GetWorkById(workId);
-            if (res.status === 200) {
+            let res = await GetWorkById(workId as any);
+            if (res?.status === 200) {
                 setWorks(prevWorks => ({
                     ...prevWorks,
                     [workId]: res.data
@@ -138,10 +136,6 @@ function ManageSubmissions() {
             }
         } catch (error) {
             console.error(`Error fetching work ${workId}:`, error);
-            messageApi.open({
-                type: "error",
-                content: `เกิดข้อผิดพลาดในการดึงข้อมูลงาน ${workId}`,
-            });
         }
     };
 
@@ -150,18 +144,18 @@ function ManageSubmissions() {
             setLoading(true);
             try {
                 let res = await GetSubmissionsByWorkID(workID);
-                if (res.status === 200) {
-                    const submissionsData = res.data;
+                if (res?.status === 200) {
+                    const submissionsData: SubmissionInterface[] = res.data;
                     setSubmissions(submissionsData);
 
                     // ดึงข้อมูลผู้ใช้ทั้งหมดที่เกี่ยวข้อง
-                    const userIds = Array.from(new Set(submissionsData.map((submission: { booker_user_id: any; }) => submission.booker_user_id)));
+                    const userIds = Array.from(new Set(submissionsData.map((submission) => submission.booker_user_id)));
                     for (const userId of userIds) {
                         await getUserById(userId);
                     }
 
                     // ดึงข้อมูลงานทั้งหมดที่เกี่ยวข้อง
-                    const workIds = Array.from(new Set(submissionsData.map((submission: { work_id: any; }) => submission.work_id)));
+                    const workIds = Array.from(new Set(submissionsData.map((submission) => submission.work_id)));
                     for (const workId of workIds) {
                         await getWorkById(workId);
                     }
@@ -169,7 +163,7 @@ function ManageSubmissions() {
                     setSubmissions([]);
                     messageApi.open({
                         type: "error",
-                        content: res.data.error || "เกิดข้อผิดพลาดในการดึงข้อมูล",
+                        content: res?.data?.error || "เกิดข้อผิดพลาดในการดึงข้อมูล",
                     });
                 }
             } catch (error) {
@@ -189,38 +183,25 @@ function ManageSubmissions() {
     }, [workID]);
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <h2>จัดการการส่งงานสำหรับงาน ID: {workID}</h2>
-            {loading ? (
-                <Spin size="large" />
-            ) : (
+            <PageHeader
+                back
+                title="งานที่ส่งมา"
+                subtitle={`งานรหัส ${workID} · ตรวจงานแล้วชำระเงินให้ฟรีแลนซ์`}
+            />
+            <div className="surface" style={{ overflow: "hidden" }}>
                 <Table
                     rowKey="id"
+                    loading={loading}
                     columns={columns}
                     dataSource={submissions}
-
+                    scroll={{ x: 720 }}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    locale={{ emptyText: "ยังไม่มีการส่งงาน" }}
                 />
-            )}
-        </>
+            </div>
+        </div>
     );
 }
 

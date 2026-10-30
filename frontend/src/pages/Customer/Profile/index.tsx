@@ -1,222 +1,159 @@
 import { useState, useEffect } from "react";
-import { Card, Col, Row, message, Button, Tooltip } from "antd";
-import { EditOutlined, EyeOutlined } from "@ant-design/icons";
+import { Col, Row, message, Button, Avatar, Skeleton, Tag } from "antd";
+import { Pencil, Eye, User, Mail, Phone } from "lucide-react";
 import { GetUsers } from "../../../services/https/index";
-import { UsersInterface } from "../../../interfaces/IUser";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import videoBg from "../../../assets/back.mp4";
+import PageHeader from "../../../components/PageHeader";
 
-const thaiProvinces = [
-    { id: 1, name: "กรุงเทพมหานคร" },
-    { id: 2, name: "นครราชสีมา" },
-    // Add all provinces here...
-];
+const roleLabel: Record<string, string> = {
+    CUSTOMER: "ผู้จ้างงาน",
+    FREELANCE: "ฟรีแลนซ์",
+};
+
+const show = (value: unknown) => (value === undefined || value === null || value === "" ? "-" : String(value));
 
 function UserProfile() {
     const navigate = useNavigate();
-    const [user, setUser] = useState<UsersInterface | null>(null);
+    const [user, setUser] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
     const [messageApi, contextHolder] = message.useMessage();
-    const [provinces, setProvinces] = useState<{ id: number; name: string }[]>([]);
     const myId = localStorage.getItem("id");
 
     const getUser = async () => {
         let res = await GetUsers();
 
-        if (res.status === 200) {
-            console.log(res.data); // ตรวจสอบข้อมูลที่ได้รับ
+        if (res?.status === 200) {
             const currentUser = res.data.find(
-                (user: UsersInterface) => user.ID.toString() === myId
+                (user: any) => user.ID?.toString() === myId
             );
             setUser(currentUser || null);
         } else {
             setUser(null);
             messageApi.open({
                 type: "error",
-                content: res.data.error,
+                content: res?.data?.error || "ไม่สามารถโหลดโปรไฟล์ได้",
             });
         }
+        setLoading(false);
     };
 
 
     useEffect(() => {
-        setProvinces(thaiProvinces); // Set provinces on component mount
         getUser();
     }, []);
 
-    const getProvinceName = (provinceId: number) => {
-        const province = provinces.find((p) => p.id === provinceId);
-        return province ? province.name : "ไม่ระบุ";
-    };
+    const address = [
+        user?.address,
+        user?.subdistrict && `ต.${user.subdistrict}`,
+        user?.district && `อ.${user.district}`,
+        user?.province && `จ.${user.province}`,
+        user?.postalcode,
+    ]
+        .filter(Boolean)
+        .join(" ");
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
-                        {/* Background video */}
-                        <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <div
-                style={{
-                    padding: "40px",
-                    backgroundColor: "#f5f5f5", // Solid color background
-                }}
-            >
-                <Row gutter={24} style={{ marginTop: 20 }}>
-                    <Col span={24} style={{ marginBottom: '20px' }}>
-                        <h1 style={{ textAlign: "center", fontWeight: 600, color: "#333" }}>PROFILE</h1>
-                    </Col>
-                    <Col span={8}>
-                        <Card
-                            bordered={false}
-                            style={{
-                                position: "relative",
-                                borderRadius: "12px",
-                                boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)",
-                            }}
-                        >
-                            <div style={{ textAlign: "center", position: "relative" }}>
-                                {user?.Profile ? (
-                                    <img
-                                        src={user.Profile}
-                                        alt="Profile"
-                                        style={{
-                                            width: "150px",
-                                            height: "150px",
-                                            borderRadius: "50%",
-                                            marginBottom: "20px",
-                                            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.1)",
-                                        }}
-                                    />
-                                ) : (
-                                    <div
-                                        style={{
-                                            width: "150px",
-                                            height: "150px",
-                                            borderRadius: "50%",
-                                            backgroundColor: "#f0f0f0",
-                                            marginBottom: "20px",
-                                            display: "flex",
-                                            justifyContent: "center",
-                                            alignItems: "center",
-                                            boxShadow: "0 2px 4px rgba(0, 0, 0, 0.1)",
-                                        }}
-                                    >
-                                        ไม่มีรูป
-                                    </div>
-                                )}
-                                <Tooltip title="แก้ไข">
-                                    <Button
-                                        type="primary"
-                                        icon={<EditOutlined />}
-                                        onClick={() => navigate(`/customer/edit/${user?.ID}`)}
-                                        style={{
-                                            position: "absolute",
-                                            top: 10,
-                                            right: 10,
-                                            borderRadius: "50%",
-                                            boxShadow: "0 2px 6px rgba(0, 0, 0, 0.15)",
-                                        }}
-                                    />
-                                </Tooltip>
-                                <h2 style={{ fontWeight: 600, marginTop: 10 }}>
-                                    {user?.first_name} {user?.last_name}
-                                </h2>
-                                <p style={{ color: "#888" }}>{user?.email}</p>
+            <PageHeader
+                title="โปรไฟล์ของฉัน"
+                subtitle="ข้อมูลนี้จะแสดงให้ผู้ใช้คนอื่นเห็นเมื่อดูโปรไฟล์ของคุณ"
+                extra={
+                    <Button
+                        type="primary"
+                        size="large"
+                        icon={<Pencil />}
+                        disabled={!user}
+                        onClick={() => navigate(`/customer/edit/${user?.ID}`)}
+                    >
+                        แก้ไขโปรไฟล์
+                    </Button>
+                }
+            />
+
+            {loading ? (
+                <div className="surface" style={{ padding: 28 }}>
+                    <Skeleton avatar active paragraph={{ rows: 6 }} />
+                </div>
+            ) : (
+                <Row gutter={[24, 24]} align="top">
+                    <Col xs={24} lg={8}>
+                        <div className="surface" style={{ padding: 28, textAlign: "center" }}>
+                            <Avatar
+                                size={112}
+                                src={user?.Profile || undefined}
+                                icon={<User />}
+                                style={{ backgroundColor: "#DCEAF5", color: "#3A75A0", marginBottom: 16 }}
+                            />
+                            <h2 style={{ fontSize: 22, margin: "0 0 4px" }}>
+                                {user?.first_name} {user?.last_name}
+                            </h2>
+                            {(user?.Role || user?.role) && (
+                                <Tag bordered={false} className="tag-soft" style={{ marginInlineEnd: 0 }}>
+                                    {roleLabel[user.Role || user.role] ?? (user.Role || user.role)}
+                                </Tag>
+                            )}
+
+                            <div style={{ display: "grid", gap: 10, marginTop: 20, textAlign: "left" }}>
+                                <div style={{ display: "flex", gap: 10, alignItems: "center", wordBreak: "break-all" }}>
+                                    <Mail className="muted" /> {show(user?.email)}
+                                </div>
+                                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                                    <Phone className="muted" /> {show(user?.Contact)}
+                                </div>
                             </div>
 
-                            <div style={{ textAlign: "center", marginTop: "20px" }}>
-                                <Button
-                                    type="primary"
-                                    icon={<EyeOutlined />}
-                                    onClick={() => navigate(`/customer/profile/${user?.ID}`)}
-                                    style={{ marginRight: 8, backgroundColor: '#06579b', borderColor: '#06579b', borderRadius: '5px' }}
-                                >
-                                    ดูตัวอย่างโปรไฟล์
-                                </Button>
-                            </div>
-                        </Card>
+                            <Button
+                                block
+                                icon={<Eye />}
+                                onClick={() => navigate(`/customer/profile/${user?.ID}`)}
+                                style={{ marginTop: 24 }}
+                            >
+                                ดูโปรไฟล์แบบที่คนอื่นเห็น
+                            </Button>
+                        </div>
                     </Col>
-                    <Col span={16}>
-                        <Card
-                            title="ข้อมูลส่วนตัว"
-                            bordered={false}
-                            style={{
-                                marginBottom: 20,
-                                borderRadius: "12px",
-                                boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)",
-                            }}
-                        >
-                            <p>
-                                <strong>ชื่อ:</strong> {user?.first_name}
-                            </p>
-                            <p>
-                                <strong>นามสกุล:</strong> {user?.last_name}
-                            </p>
-                            <p>
-                                <strong>วัน/เดือน/ปี เกิด:</strong>{" "}
-                                {dayjs(user?.birthday).format("DD/MM/YYYY")}
-                            </p>
-                            <p>
-                                <strong>อายุ:</strong> {user?.age}
-                            </p>
-                            {/* <p>
-                                <strong>เพศ:</strong> {user?.gender?.gender}
-                            </p> */}
-                            <p>
-                                <strong>บริษัท:</strong> {user?.company}
-                            </p>
-                        </Card>
 
-                        <Card
-                            title="ที่อยู่"
-                            bordered={false}
-                            style={{
-                                marginBottom: 20,
-                                borderRadius: "12px",
-                                boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)",
-                            }}
-                        >
-                            <p>ต.{user?.subdistrict} อ.{user?.district} จ.{user?.province} {user?.postalcode}</p>
-                        </Card>
-                        <Card
-                            title="ข้อมูลติดต่อ"
-                            bordered={false}
-                            style={{ borderRadius: "12px", boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)", marginBottom: '20px' }} // Add marginBottom here
-                        >
-                            <p>
-                                <strong>Contact:</strong> {user?.Contact}
-                            </p>
-                        </Card>
+                    <Col xs={24} lg={16}>
+                        <div className="surface" style={{ padding: 28, marginBottom: 24 }}>
+                            <p className="section-title">ข้อมูลส่วนตัว</p>
+                            <div className="info-list">
+                                <div className="info-row">
+                                    <span className="info-row__label">ชื่อ-นามสกุล</span>
+                                    <span className="info-row__value">{show(user?.first_name)} {user?.last_name}</span>
+                                </div>
+                                <div className="info-row">
+                                    <span className="info-row__label">วันเกิด</span>
+                                    <span className="info-row__value">
+                                        {user?.birthday ? dayjs(user.birthday).format("D MMMM YYYY") : "-"}
+                                    </span>
+                                </div>
+                                <div className="info-row">
+                                    <span className="info-row__label">อายุ</span>
+                                    <span className="info-row__value">{user?.age ? `${user.age} ปี` : "-"}</span>
+                                </div>
+                                <div className="info-row">
+                                    <span className="info-row__label">บริษัท</span>
+                                    <span className="info-row__value">{show(user?.company)}</span>
+                                </div>
+                                <div className="info-row">
+                                    <span className="info-row__label">ประสบการณ์จ้างงาน</span>
+                                    <span className="info-row__value">
+                                        {user?.experience !== undefined && user?.experience !== null ? `${user.experience} ปี` : "-"}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
 
-                        <Card
-                            title="ประสบการณ์จ้างงาน"
-                            bordered={false}
-                            style={{ borderRadius: "12px", boxShadow: "0 4px 8px rgba(0, 0, 0, 0.1)" }} // No marginBottom needed here
-                        >
-                            <p>
-                                <strong>Experience:</strong> {user?.experience} ปี
-                            </p>
-                        </Card>
-
+                        <div className="surface" style={{ padding: 28 }}>
+                            <p className="section-title">ที่อยู่</p>
+                            <p style={{ margin: 0, lineHeight: 1.7 }}>{address || <span className="muted">ยังไม่ได้กรอกที่อยู่</span>}</p>
+                        </div>
                     </Col>
                 </Row>
-            </div>
-        </>
+            )}
+        </div>
     );
 }
 

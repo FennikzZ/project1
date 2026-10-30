@@ -1,32 +1,24 @@
 import React, { useState } from 'react';
-import './Rating.css'; // Import the CSS file for styling
-import { Rate, message } from 'antd';
-import Button from 'react-bootstrap/Button';
-import Card from 'antd/es/card/Card';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import { Rate, message, Button, Input, Form } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CreateRating } from '../../services/https';
+import PageHeader from '../../components/PageHeader';
 
-const desc = ['terrible', 'bad', 'normal', 'good', 'wonderful'];
+const desc = ['แย่มาก', 'ไม่ค่อยดี', 'พอใช้', 'ดี', 'ยอดเยี่ยม'];
 
 const Rating: React.FC = () => {
   const [messageApi, contextHolder] = message.useMessage();
   const location = useLocation();
   const navigate = useNavigate();
-  
+  const [submitting, setSubmitting] = useState(false);
+
   // รับค่า booker_user_id และ poster_user_id ที่ส่งมาจากหน้า ManageSubmissions
   const { bookerUserId, posterUserId } = location.state || {};
 
   const [rating, setRating] = useState<number>(3); // Default rating is 3 stars
   const [comment, setComment] = useState<string>('');
 
-  const handleCommentChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setComment(event.target.value);
-  };
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const handleSubmit = async () => {
     const ratingData = {
       score: rating,
       comment: comment,
@@ -34,75 +26,61 @@ const Rating: React.FC = () => {
       poster_user_id: posterUserId,
     };
 
+    setSubmitting(true);
     try {
       const res = await CreateRating(ratingData);
-      if (res.status === 200 || res.status === 201) {
+      if (res?.status === 200 || res?.status === 201) {
         messageApi.open({
           type: "success",
-          content: 'การให้เรตติ้งสำเร็จ',
+          content: 'ขอบคุณสำหรับคะแนน',
         });
-        navigate('/');
+        setTimeout(() => navigate('/'), 800);
       } else {
+        setSubmitting(false);
         messageApi.open({
           type: "error",
-          content: res.data.error || "เกิดข้อผิดพลาดในการให้เรตติ้ง",
+          content: res?.data?.error || "เกิดข้อผิดพลาดในการให้คะแนน",
         });
       }
     } catch (error) {
       console.error('Error creating rating:', error);
+      setSubmitting(false);
       messageApi.open({
         type: "error",
-        content: 'เกิดข้อผิดพลาดในการดึงข้อมูล',
+        content: 'เกิดข้อผิดพลาดในการให้คะแนน',
       });
     }
   };
 
   return (
-    <>
+    <div className="page page--narrow">
       {contextHolder}
-      <div style={{ padding: "60px", backgroundColor: "#f0f2f5" }}>
-        <Card
-          style={{
-            maxWidth: "700px",
-            margin: "0 auto",
-            borderRadius: "12px",
-            boxShadow: "0 4px 16px rgba(0, 0, 0, 0.1)",
-            padding: "60px",
-            backgroundColor: "#ffffff",
-            overflow: "hidden",
-          }}
-        >
-          <div className="rating-container">
-            <h1>Rate Us</h1>
-            <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '18px' }}>
-              ขอบคุณที่ใช้ capylance
-            </div>
-            <div className="stars" style={{ textAlign: 'center', fontSize: '32px' }}>
-              <Rate tooltips={desc} onChange={setRating} value={rating} />
-            </div>
-            <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '18px' }}>
-              {rating ? <span>{desc[rating - 1]}</span> : null}
-            </div>
-            <p>Your rating: {rating} {rating === 1 ? 'star' : 'stars'}</p>
-            <form onSubmit={handleSubmit}>
-              <div className="comment-section">
-                <label htmlFor="comment">Comment:</label>
-                <textarea
-                  id="comment"
-                  value={comment}
-                  onChange={handleCommentChange}
-                  rows={5}
-                  placeholder="แสดงความคิดเห็นของคุณ"
-                />
-              </div>
-              <div style={{ textAlign: "center", marginTop: "25px" }}>
-                <Button type="submit">ยืนยัน</Button>
-              </div>
-            </form>
+      <PageHeader title="ให้คะแนนฟรีแลนซ์" subtitle="ชำระเงินเรียบร้อยแล้ว ช่วยบอกเราหน่อยว่างานนี้เป็นอย่างไร" />
+
+      <div className="surface" style={{ padding: 32 }}>
+        <Form layout="vertical" onFinish={handleSubmit}>
+          <div style={{ textAlign: 'center', marginBottom: 24 }}>
+            <Rate value={rating} onChange={(v) => setRating(v || 1)} tooltips={desc} style={{ fontSize: 40, color: '#E0B85A' }} />
+            <div style={{ marginTop: 8, fontWeight: 600, fontSize: 17 }}>{desc[rating - 1]}</div>
           </div>
-        </Card>
+
+          <Form.Item label="ความคิดเห็นเพิ่มเติม (ไม่บังคับ)">
+            <Input.TextArea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              autoSize={{ minRows: 4, maxRows: 8 }}
+              placeholder="ส่งงานตรงเวลา สื่อสารดี..."
+              maxLength={500}
+              showCount
+            />
+          </Form.Item>
+
+          <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
+            ส่งคะแนน
+          </Button>
+        </Form>
       </div>
-    </>
+    </div>
   );
 };
 

@@ -11,6 +11,8 @@ import Loadable from "../components/third-patry/Loadable";
 
 const MainPages = Loadable(lazy(() => import("../pages/authentication/Login")));
 
+const Landing = Loadable(lazy(() => import("../pages/Landing")));
+
 const Registerages = Loadable(
 
     lazy(() => import("../pages/authentication/Register"))
@@ -32,6 +34,14 @@ const MainRoutes = (): RouteObject => {
 
                 path: "/",
 
+                element: <Landing />,
+
+            },
+
+            {
+
+                path: "/login",
+
                 element: <MainPages />,
 
             },
@@ -48,7 +58,7 @@ const MainRoutes = (): RouteObject => {
 
                 path: "*",
 
-                element: <MainPages />,
+                element: <Landing />,
 
             },
 

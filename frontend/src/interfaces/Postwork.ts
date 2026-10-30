@@ -2,6 +2,7 @@ export interface PostworkInterface {
   ID: number; // ID ของ Postwork
   id_user: number; // ID ของผู้ใช้ที่สร้างงาน
   id_work: number; // ID ของงาน
+  CreatedAt?: string;
 
   User?: {
     ID: number; // ID ของผู้ใช้
@@ -9,6 +10,7 @@ export interface PostworkInterface {
     last_name: string;  // นามสกุลของผู้ใช้
     email: string;      // อีเมลของผู้ใช้
     Profile?: string;
+    company?: string;
     // เพิ่มฟิลด์อื่นๆ ของ Users ตามที่กำหนดใน Go struct
   };
   Work?: {

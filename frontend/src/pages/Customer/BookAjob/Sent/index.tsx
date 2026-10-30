@@ -1,30 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, message, Input, Typography, Space } from 'antd';
-import { FileOutlined, PhoneOutlined, MoneyCollectOutlined, UploadOutlined} from "@ant-design/icons";
+import { Button, message, Input, Row, Col, Skeleton, Form, Alert } from 'antd';
+import { Link as LinkIcon, Send } from "lucide-react";
 import { useNavigate, useParams } from 'react-router-dom';
 import { GetPostworkById, GetUserProfile } from '../../../../services/https/index';
 import axios from 'axios';
-import videoBg from "../../../../assets/back.mp4";
-const { TextArea } = Input;
-const { Title, Paragraph } = Typography;
+import PageHeader from "../../../../components/PageHeader";
+import { splitJobInfo, formatBaht, isValidURL } from "../../../../utils/format";
 
 const Sent: React.FC = () => {
     const navigate = useNavigate();
     const { postId } = useParams<{ postId: string }>();
     const [postwork, setPostwork] = useState<any>(null);
     const [loading, setLoading] = useState<boolean>(true);
-    const [messageApi] = message.useMessage();
-    const [fileLink, setFileLink] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState<boolean>(false);
+    const [messageApi, contextHolder] = message.useMessage();
+    const [fileLink, setFileLink] = useState<string>('');
     const [bookerUserId, setBookerUserId] = useState<string | null>(null);
 
-    const isValidURL = (urlString: string) => {
-        try {
-            new URL(urlString);
-            return true;
-        } catch {
-            return false;
-        }
-    };
     const fetchUserProfile = async () => {
         try {
             const profileRes = await GetUserProfile();
@@ -32,41 +24,42 @@ const Sent: React.FC = () => {
         } catch (error) {
             messageApi.open({
                 type: "error",
-                content: "Failed to fetch user profile",
+                content: "ไม่สามารถโหลดข้อมูลผู้ใช้ได้",
             });
         }
     };
 
     useEffect(() => {
         fetchUserProfile();
-    
+
         const fetchPostwork = async () => {
             try {
                 const res = await GetPostworkById(postId!); // ใช้ ! เพื่อลบความไม่แน่นอน
-                if (res.status === 200) {
+                if (res?.status === 200) {
                     setPostwork(res.data);
                 } else {
                     messageApi.open({
                         type: "error",
-                        content: "Failed to load post details",
+                        content: "ไม่สามารถโหลดรายละเอียดงานได้",
                     });
                 }
             } catch (error) {
                 messageApi.open({
                     type: "error",
-                    content: "Error fetching post details",
+                    content: "ไม่สามารถโหลดรายละเอียดงานได้",
                 });
             } finally {
                 setLoading(false);
             }
         };
-    
+
         fetchPostwork();
     }, [postId, messageApi]);
-    
+
 
     const handleAccept = async () => {
         if (bookerUserId && fileLink) {
+            setSubmitting(true);
             try {
                 const submissionPayload = {
                     work_id: postwork?.Work?.ID,
@@ -78,108 +71,98 @@ const Sent: React.FC = () => {
                 const res = await axios.post(`http://localhost:8000/postwork/${postId}/sent`, submissionPayload);
 
                 if (res.status === 200) {
-                    message.success("Submission successful!");
+                    messageApi.success("ส่งงานสำเร็จ");
                     navigate(`/post/${postId}`);
                 } else {
-                    message.error("Submission failed");
+                    messageApi.error("ส่งงานไม่สำเร็จ");
                 }
             } catch (error) {
-                message.error("Error creating submission");
+                messageApi.error("เกิดข้อผิดพลาดระหว่างส่งงาน");
+            } finally {
+                setSubmitting(false);
             }
         } else {
-            message.error("No file link provided");
+            messageApi.error("กรุณาใส่ลิงก์ไฟล์งาน");
         }
     };
 
     if (loading) {
-        return <div>Loading...</div>;
+        return (
+            <div className="page">
+                <div className="surface" style={{ padding: 28 }}>
+                    <Skeleton active paragraph={{ rows: 6 }} />
+                </div>
+            </div>
+        );
     }
 
+    const { title, body } = splitJobInfo(postwork?.Work?.info);
+    const contact: string | undefined = postwork?.Work?.contact;
+
     return (
+        <div className="page">
+            {contextHolder}
+            <PageHeader back title="ส่งงาน" subtitle={title || undefined} />
 
-        <div style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <div style={{ width: '60%' }}>
-                {/* Job Details */}
-                <Card style={{ width: '100%', height: 'auto', marginBottom: '20px', overflowY: 'auto' }}>
-                    <Title level={3} style={{ textAlign: 'center', marginBottom: '10px' }}>
-                        Job Details
-                    </Title>
-                    <Paragraph style={{ whiteSpace: 'pre-wrap', textAlign: 'center' }}>
-                        <FileOutlined style={{ marginRight: '8px' }} />
-                        {postwork?.Work?.info || 'No job details available'}
-                    </Paragraph>
-                </Card>
+            <Row gutter={[24, 24]} align="top">
+                <Col xs={24} lg={14}>
+                    <div className="surface" style={{ padding: 28 }}>
+                        <p className="section-title">รายละเอียดงาน</p>
+                        <div className="prewrap" style={{ lineHeight: 1.8 }}>
+                            {body || title || "ไม่มีรายละเอียดงาน"}
+                        </div>
 
-                {/* Contact and Wages Details */}
-                <Card style={{ width: '100%', height: 'auto', overflowY: 'auto' }}>
-                    <Title level={4} style={{ textAlign: 'center', marginBottom: '10px' }}>
-                        Contact & Wages
-                    </Title>
-                    <Paragraph style={{ whiteSpace: 'pre-wrap', textAlign: 'center' }}>
-                        <PhoneOutlined style={{ marginRight: '8px' }} />
-                        {isValidURL(postwork?.Work?.contact) ? (
-                            <a href={postwork.Work.contact} target="_blank" rel="noopener noreferrer">
-                                GO TO CONTACT
-                            </a>
-                        ) : (
-                            postwork?.Work?.contact || 'No Contact Information'
-                        )}
-                        <br />
-                        <MoneyCollectOutlined style={{ marginRight: '8px' }} />
-                        ค่าจ้าง: {postwork?.Work?.wages || 'No wage information available'} บาท
-                    </Paragraph>
-                </Card>
-            </div>
+                        <div style={{ display: "flex", gap: 32, flexWrap: "wrap", marginTop: 24 }}>
+                            <div>
+                                <p className="section-title" style={{ marginBottom: 4 }}>ค่าจ้าง</p>
+                                <div className="money" style={{ fontSize: 20 }}>{formatBaht(postwork?.Work?.wages)}</div>
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                                <p className="section-title" style={{ marginBottom: 4 }}>ติดต่อผู้จ้าง</p>
+                                {isValidURL(contact) ? (
+                                    <a href={contact} target="_blank" rel="noopener noreferrer">เปิดลิงก์ติดต่อ</a>
+                                ) : (
+                                    <span style={{ wordBreak: "break-all" }}>{contact || "ไม่มีข้อมูลติดต่อ"}</span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </Col>
 
-            <div style={{ width: '35%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                {/* File Link Input Section */}
-                <div style={{ marginBottom: '20px' }}>
-                    <Title level={4} style={{ marginBottom: '10px' }}>
-                        Upload File Link
-                    </Title>
-                    <TextArea
-                        rows={4}
-                        placeholder="ใส่ลิงก์ไฟล์ที่นี่"
-                        value={fileLink || ''}
-                        onChange={(e) => setFileLink(e.target.value)}
-                        prefix={<span><UploadOutlined /></span>}
-                    />
-                </div>
-
-                {/* Send Job Button */}
-                <div style={{
-                    position: 'fixed',
-                    bottom: '70px',
-                    right: '30px',
-                    zIndex: 1000,
-                    backgroundColor: '#fff',
-                    padding: '10px',
-                    boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
-                    borderRadius: '8px'
-                }}>
-                    <Button type="primary" size="large" onClick={handleAccept} style={{ width: '100%' }}>
-                        ส่งงาน
-                    </Button>
-                </div>
-            </div>
+                <Col xs={24} lg={10}>
+                    <div className="surface" style={{ padding: 28 }}>
+                        <h2 style={{ fontSize: 18, margin: "0 0 4px" }}>ลิงก์ไฟล์งาน</h2>
+                        <p className="muted" style={{ marginTop: 0 }}>
+                            อัปโหลดไฟล์ไว้ที่ Google Drive, Dropbox หรือที่อื่น แล้ววางลิงก์ที่เปิดให้ผู้จ้างเข้าดูได้
+                        </p>
+                        <Form layout="vertical" onFinish={handleAccept}>
+                            <Form.Item style={{ marginBottom: 16 }}>
+                                <Input
+                                    size="large"
+                                    prefix={<LinkIcon className="muted" />}
+                                    placeholder="https://drive.google.com/..."
+                                    value={fileLink}
+                                    onChange={(e) => setFileLink(e.target.value)}
+                                />
+                            </Form.Item>
+                            {fileLink && !isValidURL(fileLink) && (
+                                <Alert type="warning" showIcon message="ลิงก์ควรขึ้นต้นด้วย https://" style={{ marginBottom: 16 }} />
+                            )}
+                            <Button
+                                type="primary"
+                                size="large"
+                                htmlType="submit"
+                                block
+                                icon={<Send />}
+                                loading={submitting}
+                                disabled={!fileLink}
+                            >
+                                ส่งงาน
+                            </Button>
+                        </Form>
+                    </div>
+                </Col>
+            </Row>
         </div>
     );
 };

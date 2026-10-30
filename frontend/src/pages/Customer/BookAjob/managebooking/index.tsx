@@ -1,87 +1,88 @@
 import { useState, useEffect } from "react";
-import { Table, message, Spin, Select, Button } from "antd";
+import { Table, message, Button, Space, Avatar, Popconfirm } from "antd";
+import { Check, X, User, RotateCcw } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import { useParams, useNavigate } from "react-router-dom";
-import { GetBookingsByWorkID, GetUserById, UpdateBookingStatus} from "../../../../services/https/index";
+import { GetBookingsByWorkID, GetUserById, UpdateBookingStatus } from "../../../../services/https/index";
 import { BookingInterface } from "../../../../interfaces/Booking";
 import { UsersInterface } from "../../../../interfaces/IUser"; // Interface ของผู้ใช้
-import videoBg from "../../../../assets/back.mp4";
-const { Option } = Select;
+import PageHeader from "../../../../components/PageHeader";
+import StatusTag from "../../../../components/StatusTag";
 
 function ManageBooking() {
     const { workID } = useParams<{ workID: string }>();
     const [bookings, setBookings] = useState<BookingInterface[]>([]);
     const [users, setUsers] = useState<Record<number, UsersInterface>>({});
     const [loading, setLoading] = useState<boolean>(false);
+    const [updatingId, setUpdatingId] = useState<number | null>(null);
     const [messageApi, contextHolder] = message.useMessage();
-    const [statusUpdates, setStatusUpdates] = useState<Record<number, string>>({});
     const navigate = useNavigate(); // ใช้สำหรับ navigate ไปหน้าอื่น
 
     const columns: ColumnsType<BookingInterface> = [
-        // {
-        //     title: "ID ผู้ใช้",
-        //     dataIndex: "booker_user_id",
-        //     key: "booker_user_id",
-        // },
         {
-            title: "ชื่อผู้จองงาน",
+            title: "ผู้จอง",
             key: "user_name",
-            render: (record) => (
-                <>
-                    {users[record.booker_user_id]
-                        ? `${users[record.booker_user_id].first_name} ${users[record.booker_user_id].last_name}`
-                        : "ไม่ระบุ"}
-                </>
-            ),
+            render: (record) => {
+                const user = users[record.booker_user_id];
+                return (
+                    <Space>
+                        <Avatar
+                            src={user?.Profile || undefined}
+                            icon={<User />}
+                            style={{ backgroundColor: "#DCEAF5", color: "#3A75A0" }}
+                        />
+                        <span style={{ fontWeight: 600 }}>
+                            {user ? `${user.first_name} ${user.last_name}` : "ไม่ระบุ"}
+                        </span>
+                    </Space>
+                );
+            },
         },
         {
-            title: "ID งาน",
-            key: "work_id",
-            render: (record) => record.work_id,
-        },
-        {
-            title: "สถานะการจอง",
+            title: "สถานะ",
             dataIndex: "status",
             key: "status",
-            render: (status) => (
-                <span>
-                    {status === "pending" && "รอดำเนินการ"}
-                    {status === "accepted" && "ยอมรับ"}
-                    {status === "rejected" && "ปฏิเสธ"}
-                </span>
-            ),
+            render: (status) => <StatusTag status={status} />,
         },
         {
-            title: "อัปเดตสถานะ",
+            title: "",
             key: "update_status",
+            align: "right",
             render: (record) => (
-                <div>
-                    <Select
-                        defaultValue={record.status}
-                        onChange={(value) => handleStatusChange(record.ID, value)}
-                        style={{ width: 120 }}
-                    >
-                        <Option value="pending">รอดำเนินการ</Option>
-                        <Option value="accepted">ยอมรับ</Option>
-                        <Option value="rejected">ปฏิเสธ</Option>
-                    </Select>
-                    <Button
-                        type="primary"
-                        onClick={() => handleSubmitStatusUpdate(record.ID)}
-                        style={{ marginLeft: "10px" }}
-                    >
-                        อัปเดต
+                <Space wrap style={{ justifyContent: "flex-end" }}>
+                    <Button type="link" onClick={() => handleViewProfile(record.booker_user_id)}>
+                        ดูเรซูเม่
                     </Button>
-                </div>
-            ),
-        },
-        {
-            title: "โปรไฟล์ผู้ใช้",
-            key: "view_profile",
-            render: (record) => (
-                <Button type="link" onClick={() => handleViewProfile(record.booker_user_id)}>
-                    ดูโปรไฟล์
-                </Button>
+                    {record.status !== "accepted" && (
+                        <Button
+                            type="primary"
+                            icon={<Check />}
+                            loading={updatingId === record.ID}
+                            onClick={() => handleSubmitStatusUpdate(record.ID, "accepted")}
+                        >
+                            ยอมรับ
+                        </Button>
+                    )}
+                    {record.status !== "rejected" && (
+                        <Popconfirm
+                            title="ปฏิเสธผู้จองคนนี้?"
+                            okText="ปฏิเสธ"
+                            cancelText="ยกเลิก"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => handleSubmitStatusUpdate(record.ID, "rejected")}
+                        >
+                            <Button danger icon={<X />}>ปฏิเสธ</Button>
+                        </Popconfirm>
+                    )}
+                    {record.status !== "pending" && (
+                        <Button
+                            icon={<RotateCcw />}
+                            onClick={() => handleSubmitStatusUpdate(record.ID, "pending")}
+                        >
+                            กลับเป็นรอดำเนินการ
+                        </Button>
+                    )}
+                </Space>
             ),
         },
     ];
@@ -89,8 +90,8 @@ function ManageBooking() {
 
     const getUserById = async (userId: number) => {
         try {
-            let res = await GetUserById(userId);
-            if (res.status === 200) {
+            let res = await GetUserById(userId as any);
+            if (res?.status === 200) {
                 setUsers((prevUsers) => ({
                     ...prevUsers,
                     [userId]: res.data,
@@ -98,10 +99,6 @@ function ManageBooking() {
             }
         } catch (error) {
             console.error(`Error fetching user ${userId}:`, error);
-            messageApi.open({
-                type: "error",
-                content: `เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้ ${userId}`,
-            });
         }
     };
 
@@ -110,8 +107,8 @@ function ManageBooking() {
             setLoading(true);
             try {
                 let res = await GetBookingsByWorkID(workID);
-                if (res.status === 200) {
-                    const bookingsData = res.data;
+                if (res?.status === 200) {
+                    const bookingsData: BookingInterface[] = res.data;
                     setBookings(bookingsData);
 
                     const userIds = Array.from(new Set(bookingsData.map((booking) => booking.booker_user_id)));
@@ -122,7 +119,7 @@ function ManageBooking() {
                     setBookings([]);
                     messageApi.open({
                         type: "error",
-                        content: res.data.error || "เกิดข้อผิดพลาดในการดึงข้อมูล",
+                        content: res?.data?.error || "เกิดข้อผิดพลาดในการดึงข้อมูล",
                     });
                 }
             } catch (error) {
@@ -137,15 +134,8 @@ function ManageBooking() {
         }
     };
 
-    const handleStatusChange = (bookingId: number, newStatus: string) => {
-        setStatusUpdates((prev) => ({
-            ...prev,
-            [bookingId]: newStatus,
-        }));
-    };
-
-    const handleSubmitStatusUpdate = async (bookingId: number) => {
-        if (!bookingId || !statusUpdates[bookingId]) {
+    const handleSubmitStatusUpdate = async (bookingId: number, status: string) => {
+        if (!bookingId || !status) {
             messageApi.open({
                 type: "error",
                 content: "Booking ID หรือสถานะไม่ถูกต้อง",
@@ -153,18 +143,19 @@ function ManageBooking() {
             return;
         }
 
+        setUpdatingId(bookingId);
         try {
-            const res = await UpdateBookingStatus(bookingId, statusUpdates[bookingId]);
-            if (res.status === 200) {
+            const res = await UpdateBookingStatus(bookingId, status);
+            if (res?.status === 200) {
                 messageApi.open({
                     type: "success",
-                    content: "อัปเดตสถานะสำเร็จ",
+                    content: "อัปเดตสถานะแล้ว",
                 });
                 getBookings(); // Refresh the bookings after update
             } else {
                 messageApi.open({
                     type: "error",
-                    content: res.data.error || "เกิดข้อผิดพลาดในการอัปเดตสถานะ",
+                    content: res?.data?.error || "เกิดข้อผิดพลาดในการอัปเดตสถานะ",
                 });
             }
         } catch (error) {
@@ -173,6 +164,8 @@ function ManageBooking() {
                 type: "error",
                 content: "เกิดข้อผิดพลาดในการอัปเดตสถานะ",
             });
+        } finally {
+            setUpdatingId(null);
         }
     };
 
@@ -185,37 +178,25 @@ function ManageBooking() {
     }, [workID]);
 
     return (
-        <>
+        <div className="page">
             {contextHolder}
-            {/* Background video */}
-            <video
-                autoPlay
-                loop
-                muted
-                style={{
-                    position: "fixed",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    zIndex: -1,
-                    filter: "brightness(0.6)",
-                }}
-            >
-                <source src={videoBg} type="video/mp4" />
-            </video>
-            <h2>จัดการการจองสำหรับงาน ID: {workID}</h2>
-            {loading ? (
-                <Spin size="large" />
-            ) : (
+            <PageHeader
+                back
+                title="ผู้จองงาน"
+                subtitle={`งานรหัส ${workID} · เลือกยอมรับฟรีแลนซ์ที่เหมาะกับงาน`}
+            />
+            <div className="surface" style={{ overflow: "hidden" }}>
                 <Table
                     rowKey="ID"
+                    loading={loading}
                     columns={columns}
                     dataSource={bookings}
+                    scroll={{ x: 640 }}
+                    pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                    locale={{ emptyText: "ยังไม่มีผู้จองงานนี้" }}
                 />
-            )}
-        </>
+            </div>
+        </div>
     );
 }
 
